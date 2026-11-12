@@ -12,7 +12,9 @@ import pandas as pd
 
 matplotlib.use("Agg")
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "processed"
+RAW_ROOT = ROOT / "data" / "원본데이터_행정안전부_주민등록인구통계"
+OUT_ROOT = ROOT / "data" / "가공데이터_출처_행정안전부_주민등록인구통계"
+DATA = OUT_ROOT
 FIG = ROOT / "docs" / "figures"
 
 plt.rcParams.update({
@@ -37,10 +39,10 @@ def style(ax):
 
 
 def trend() -> None:
-    u = pd.read_csv(DATA / "seoul_unit_total_monthly.csv")
+    u = pd.read_csv(DATA / "서울행정동_월별총인구_경계보정_2015-01_2026-10.csv")
     u["date"] = pd.to_datetime(u["연월"])
     u["key"] = u["자치구"] + " " + u["보정단위"]
-    ev = pd.read_csv(DATA / "seoul_unit_sudden_changes.csv")
+    ev = pd.read_csv(DATA / "서울행정동_3개월급변지점_2015-01_2026-10.csv")
     ev["key"] = ev["자치구"] + " " + ev["보정단위"]
     top = ev.drop_duplicates("key").head(len(SERIES))  # 급변 크기 순, 단위당 1개
 
@@ -87,7 +89,7 @@ def trend() -> None:
 
 
 def events(n: int = 20) -> None:
-    ev = pd.read_csv(DATA / "seoul_unit_sudden_changes.csv").head(n).iloc[::-1]
+    ev = pd.read_csv(DATA / "서울행정동_3개월급변지점_2015-01_2026-10.csv").head(n).iloc[::-1]
     labels = ev["자치구"] + " " + ev["보정단위"] + "  (" + ev["정점_종료월"] + ")"
     fig, ax = plt.subplots(figsize=(9, 7.5), dpi=200, facecolor=SURFACE)
     style(ax)

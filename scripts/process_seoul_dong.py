@@ -1,13 +1,13 @@
 """서울 행정동별 연령별 인구(월간)를 정리한다.
 
 입력 (jumin.mois.go.kr '전체읍면동현황' csv: 전국 시도·시군구·읍면동, 계/남/여, CP949)
-  data/raw/jumin_age_month_emd/*.csv     10세 단위
-  data/raw/jumin_age_month_emd_5y/*.csv  5세 단위
+  data/원본데이터_행정안전부_주민등록인구통계/전국_읍면동_월별_연령별인구_10세_2026-05_2026-10/*.csv     10세 단위
+  data/원본데이터_행정안전부_주민등록인구통계/전국_읍면동_월별_연령별인구_5세_2026-05_2026-10/*.csv  5세 단위
 출력
-  data/processed/seoul_dong_age_month_long.csv        10세 단위 긴 형식
-  data/processed/seoul_dong_population_monthly.csv    10세 단위 행정동 x 월 요약
-  data/processed/seoul_dong_age5_month_long.csv       5세 단위 긴 형식
-  data/processed/seoul_dong_indicators_monthly.csv    5세 단위 행정동 x 월 인구 지표
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_월별_연령별인구_10세_2026-05_2026-10.csv        10세 단위 긴 형식
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_월별요약_10세_2026-05_2026-10.csv    10세 단위 행정동 x 월 요약
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_월별_연령별인구_5세_2026-05_2026-10.csv       5세 단위 긴 형식
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_월별_인구지표_5세기준_2026-05_2026-10.csv    5세 단위 행정동 x 월 인구 지표
 """
 from pathlib import Path
 
@@ -16,8 +16,10 @@ import pandas as pd
 from process_jumin_age_month import load
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "processed"
+RAW_ROOT = ROOT / "data" / "원본데이터_행정안전부_주민등록인구통계"
+OUT_ROOT = ROOT / "data" / "가공데이터_출처_행정안전부_주민등록인구통계"
+RAW = RAW_ROOT
+OUT = OUT_ROOT
 KEYS = ["연월", "행정기관코드", "자치구", "행정동"]
 
 
@@ -59,9 +61,9 @@ def totals(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_10y() -> None:
-    df = load_seoul(RAW / "jumin_age_month_emd")
+    df = load_seoul(RAW / "전국_읍면동_월별_연령별인구_10세_2026-05_2026-10")
     cols = KEYS + ["성별", "연령구간", "인구수"]
-    save(df[cols], "seoul_dong_age_month_long.csv")
+    save(df[cols], "서울행정동_월별_연령별인구_10세_2026-05_2026-10.csv")
 
     s = totals(df)
     s["0~9세"] = sum_ages(df, "계", 0, 9)
@@ -69,14 +71,14 @@ def build_10y() -> None:
     s["70세이상"] = sum_ages(df, "계", 70, 200)
     s["20~39세_비율(%)"] = (s["20~39세"] / s["총인구"] * 100).round(2)
     s["70세이상_비율(%)"] = (s["70세이상"] / s["총인구"] * 100).round(2)
-    save(s.reset_index().sort_values(["행정기관코드", "연월"]), "seoul_dong_population_monthly.csv")
+    save(s.reset_index().sort_values(["행정기관코드", "연월"]), "서울행정동_월별요약_10세_2026-05_2026-10.csv")
     print(f"10y: dongs {s.index.get_level_values('행정기관코드').nunique()}, rows {len(df):,}")
 
 
 def build_5y() -> None:
-    df = load_seoul(RAW / "jumin_age_month_emd_5y")
+    df = load_seoul(RAW / "전국_읍면동_월별_연령별인구_5세_2026-05_2026-10")
     cols = KEYS + ["성별", "연령구간", "인구수"]
-    save(df[cols], "seoul_dong_age5_month_long.csv")
+    save(df[cols], "서울행정동_월별_연령별인구_5세_2026-05_2026-10.csv")
 
     s = totals(df)
     s["0~14세"] = sum_ages(df, "계", 0, 14)
@@ -91,7 +93,7 @@ def build_5y() -> None:
     s["노령화지수"] = (s["65세이상"] / s["0~14세"] * 100).round(1)
     s["총부양비"] = ((s["0~14세"] + s["65세이상"]) / s["15~64세"] * 100).round(1)
     s["소멸위험지수"] = (s["20~39세_여자"] / s["65세이상"]).round(3)
-    save(s.reset_index().sort_values(["행정기관코드", "연월"]), "seoul_dong_indicators_monthly.csv")
+    save(s.reset_index().sort_values(["행정기관코드", "연월"]), "서울행정동_월별_인구지표_5세기준_2026-05_2026-10.csv")
     print(f"5y: dongs {s.index.get_level_values('행정기관코드').nunique()}, rows {len(df):,}")
 
 

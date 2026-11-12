@@ -1,12 +1,12 @@
 """서울 행정동 월별 총인구(2015-01 ~ 2026-10) 정리, 경계 변경 보정, 급변 지점 추출.
 
-입력: data/raw/jumin_seoul_dong_total/<자치구코드>_<자치구>.csv
+입력: data/원본데이터_행정안전부_주민등록인구통계/서울_자치구별_행정동_월별총인구_2015-01_2026-10/*.csv
       (jumin.mois.go.kr 연령별 인구현황 '현재화면' csv, 자치구 선택, 계만, CP949)
 출력:
-  data/processed/seoul_dong_total_monthly.csv          원자료 행정동 x 월 (없는 달은 빈 값)
-  data/processed/seoul_unit_total_monthly.csv          경계 변경 보정 단위 x 월
-  data/processed/seoul_unit_change_summary.csv         단위별 장기 변화와 최대 급변
-  data/processed/seoul_unit_sudden_changes.csv         3개월 급변 지점 목록
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_월별총인구_2015-01_2026-10.csv          원자료 행정동 x 월 (없는 달은 빈 값)
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_월별총인구_경계보정_2015-01_2026-10.csv          경계 변경 보정 단위 x 월
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_인구변화요약_경계보정_2015-01_2026-10.csv         단위별 장기 변화와 최대 급변
+  data/가공데이터_출처_행정안전부_주민등록인구통계/서울행정동_3개월급변지점_2015-01_2026-10.csv         3개월 급변 지점 목록
 """
 from pathlib import Path
 
@@ -15,8 +15,10 @@ import pandas as pd
 from process_jumin_age_month import load
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw" / "jumin_seoul_dong_total"
-OUT = ROOT / "data" / "processed"
+RAW_ROOT = ROOT / "data" / "원본데이터_행정안전부_주민등록인구통계"
+OUT_ROOT = ROOT / "data" / "가공데이터_출처_행정안전부_주민등록인구통계"
+RAW = RAW_ROOT / "서울_자치구별_행정동_월별총인구_2015-01_2026-10"
+OUT = OUT_ROOT
 
 # 행정동 경계 변경 보정: (자치구, 보정 단위명) -> 합칠 행정동들.
 # 이름만 바뀐 경우(번제1동 -> 번1동 등)도 같은 단위로 묶는다.
@@ -113,11 +115,11 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     enc = "utf-8-sig"
     dongs.sort_values(["행정기관코드", "연월"]).to_csv(
-        OUT / "seoul_dong_total_monthly.csv", index=False, encoding=enc)
+        OUT / "서울행정동_월별총인구_2015-01_2026-10.csv", index=False, encoding=enc)
     units.sort_values(["자치구", "보정단위", "연월"]).to_csv(
-        OUT / "seoul_unit_total_monthly.csv", index=False, encoding=enc)
-    summary.to_csv(OUT / "seoul_unit_change_summary.csv", index=False, encoding=enc)
-    events.to_csv(OUT / "seoul_unit_sudden_changes.csv", index=False, encoding=enc)
+        OUT / "서울행정동_월별총인구_경계보정_2015-01_2026-10.csv", index=False, encoding=enc)
+    summary.to_csv(OUT / "서울행정동_인구변화요약_경계보정_2015-01_2026-10.csv", index=False, encoding=enc)
+    events.to_csv(OUT / "서울행정동_3개월급변지점_2015-01_2026-10.csv", index=False, encoding=enc)
     print(f"dongs {dongs['행정기관코드'].nunique()}, units {summary.shape[0]}, "
           f"sudden-change events {len(events)}")
 
