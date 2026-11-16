@@ -313,6 +313,12 @@ def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
     order = {"실제": 0, "예측": 1, "95% 범위 하한": 2, "95% 범위 상한": 3, "출생 정체 시나리오": 4}
     t14 = t14.sort_values(["자치구", "계열", "날짜"], key=lambda c: c.map(order) if c.name == "계열" else c)
     t14.to_csv(FLO / "14b_구별_0-8세_월별추이와_2027예측_산점도용.csv", index=False, encoding=enc)
+    # 14c 같은 표를 구마다 2026-10 = 100인 지수로 (모든 구를 같은 y축에서 비교)
+    base = t14[(t14["계열"] == "실제") & (t14["날짜"] == f"{cols[-1]}-01")].set_index("자치구")["아동수_명"]
+    t14c = t14.copy()
+    t14c["지수(2026년10월=100)"] = (t14c["아동수_명"].astype(float) / t14c["자치구"].map(base) * 100).round(2)
+    t14c = t14c[["날짜", "자치구", "계열", "지수(2026년10월=100)", "아동수_명", "점크기"]]
+    t14c.to_csv(FLO / "14c_구별_0-8세_월별추이와_2027예측_지수_산점도용.csv", index=False, encoding=enc)
 
     # 6 보고서 1장: 서울 0세·0~8세 월별 추이 2015-01 ~ 최신 (라인 차트)
     s0 = A[:, 0, :].sum(0)
