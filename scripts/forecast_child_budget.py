@@ -302,6 +302,23 @@ def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
     t.loc[len(cols) - 1, "표시"] = f"{cols[-1][:4]}년 {int(cols[-1][5:])}월 {int(s0[-1]):,}명"
     t.to_csv(FLO / "6_서울_0세_0-7세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
 
+    # 7~9 같은 추이를 자치구별로 (구 개수만큼 작은 그래프: small multiples)
+    gu_of = units["자치구"].values
+    gus = sorted(set(gu_of))                        # 가나다순 = 그래프 배치 순서
+    dates = [f"{c}-01" for c in cols]
+    g0 = {g: A[gu_of == g, 0, :].sum(0) for g in gus}
+    g7 = {g: A[gu_of == g, :8, :].sum((0, 1)) for g in gus}
+    pd.DataFrame({"날짜": dates, **{g: g0[g].astype(int) for g in gus}}).to_csv(
+        FLO / "7_구별_0세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
+    pd.DataFrame({"날짜": dates, **{g: g7[g].astype(int) for g in gus}}).to_csv(
+        FLO / "8_구별_0-7세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
+    pd.concat([pd.DataFrame({
+        "날짜": dates, "자치구": g,
+        "0세_명": g0[g].astype(int), "0-7세_명": g7[g].astype(int),
+        "0세_지수(2015-01=100)": (g0[g] / g0[g][0] * 100).round(1),
+        "0-7세_지수(2015-01=100)": (g7[g] / g7[g][0] * 100).round(1),
+    }) for g in gus]).to_csv(FLO / "9_구별_0세_0-7세_월별추이_2015-2026_긴형식.csv", index=False, encoding=enc)
+
     # 2 구별 2027 예산 (누적 가로 막대)
     b = budget[["자치구", "부모급여_억원", "아동수당_억원", "합계_억원",
                 "합계_95%하한_억원", "합계_95%상한_억원", "합계_출생정체시나리오_억원"]]
