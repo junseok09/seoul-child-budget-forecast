@@ -304,6 +304,15 @@ def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
                            "예측_95%하한": int(round(v * (1 - wdt))), "예측_95%상한": int(round(v * (1 + wdt))),
                            "예측_출생정체": int(round(Fflat[mo][m].sum()))})
     pd.DataFrame(rows14).to_csv(FLO / "14_구별_0-8세_월별추이와_2027예측_긴형식.csv", index=False, encoding=enc)
+    # 14b 산점도(Grid scatter) 템플릿용: 계열 열 하나로 실제/예측/범위/시나리오 구분
+    t14 = pd.DataFrame(rows14).melt(id_vars=["날짜", "자치구"], var_name="계열", value_name="아동수_명")
+    t14 = t14[t14["아동수_명"] != ""].copy()
+    t14["계열"] = t14["계열"].replace({"예측_95%하한": "95% 범위 하한", "예측_95%상한": "95% 범위 상한",
+                                     "예측_출생정체": "출생 정체 시나리오"})
+    t14["점크기"] = t14["계열"].map({"실제": 3, "예측": 3}).fillna(1).astype(int)
+    order = {"실제": 0, "예측": 1, "95% 범위 하한": 2, "95% 범위 상한": 3, "출생 정체 시나리오": 4}
+    t14 = t14.sort_values(["자치구", "계열", "날짜"], key=lambda c: c.map(order) if c.name == "계열" else c)
+    t14.to_csv(FLO / "14b_구별_0-8세_월별추이와_2027예측_산점도용.csv", index=False, encoding=enc)
 
     # 6 보고서 1장: 서울 0세·0~8세 월별 추이 2015-01 ~ 최신 (라인 차트)
     s0 = A[:, 0, :].sum(0)
