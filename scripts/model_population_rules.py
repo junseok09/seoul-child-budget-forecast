@@ -414,6 +414,23 @@ def flourish_tables(agg, r3, tails):
         fit = share * (grid / f["xmin"]) ** (1 - f["alpha"]) * 100
         right[f"{name}_멱법칙적합(%)"] = np.where((grid >= f["xmin"]) & (grid <= xs.max()), fit.round(5), np.nan)
     right.to_csv(FLO / "11_그림3오른쪽_한달인구증감크기_분포.csv", index=False, encoding="utf-8")
+    # 산점도 템플릿용 긴 형식 (보고서 그림 4): 실제 분포는 촘촘한 점 200개(실선처럼), 적합선은 점 40개(점선처럼)
+    parts = []
+    for name, (x, f) in tails.items():
+        xs = np.sort(x)
+        g = np.unique(np.round(np.logspace(0, np.log10(xs.max()), 200)))
+        ccdf = 1 - np.searchsorted(xs, g, side="left") / len(xs)
+        parts.append(pd.DataFrame({"계열": f"월간 {name} (실제)", "증감크기_명": g.astype(int),
+                                   "확률(%)": (ccdf * 100).round(5), "점크기": 2}))
+        share = np.mean(x >= f["xmin"])
+        gf = np.logspace(np.log10(f["xmin"]), np.log10(xs.max()), 40)
+        parts.append(pd.DataFrame({"계열": f"월간 {name} 멱법칙 적합 (α = {f['alpha']:.2f})",
+                                   "증감크기_명": gf.round().astype(int),
+                                   "확률(%)": (share * (gf / f["xmin"]) ** (1 - f["alpha"]) * 100).round(5),
+                                   "점크기": 1}))
+    long = pd.concat(parts)
+    long = long[long["확률(%)"] > 0]
+    long.to_csv(FLO / "11b_그림4_한달인구증감크기_분포_산점도용.csv", index=False, encoding="utf-8")
 
 
 def main():
