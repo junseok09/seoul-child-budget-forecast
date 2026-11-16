@@ -390,6 +390,18 @@ def flourish_tables(agg, r3, tails):
         "규모법칙_적합선(%)": (np.exp(r3.intercept + r3.slope * np.log(pop)) * 100).round(4),
     })
     left.to_csv(FLO / "10_그림3왼쪽_변동크기_규모법칙.csv", index=False, encoding="utf-8")
+    # 산점도 템플릿용 긴 형식: Y 열 하나 + 계열 열. 적합선은 작은 점 80개를 촘촘히 찍어 선처럼 보이게 한다.
+    xs = np.logspace(np.log10(5000), np.log10(50000), 80)
+    long = pd.concat([
+        pd.DataFrame({"계열": "실제 (인구 규모 10분위 구간)", "이름": left["규모구간"],
+                      "평균인구_명": left["평균인구_명"], "월간변동크기(%)": left["월간변동크기_실제(%)"],
+                      "점크기": 10}),
+        pd.DataFrame({"계열": "규모 법칙 σ ∝ P^-0.38", "이름": "적합선",
+                      "평균인구_명": xs.round().astype(int),
+                      "월간변동크기(%)": (np.exp(r3.intercept + r3.slope * np.log(xs)) * 100).round(4),
+                      "점크기": 1}),
+    ])
+    long.to_csv(FLO / "10b_그림3왼쪽_변동크기_규모법칙_산점도용.csv", index=False, encoding="utf-8")
     # 오른쪽: 한 달 증감 크기 x 이상일 확률 (로그 간격 80개 점으로 줄임) + 멱법칙 적합선
     xmax = max(x.max() for x, _ in tails.values())
     grid = np.unique(np.round(np.logspace(0, np.log10(xmax), 80)))
