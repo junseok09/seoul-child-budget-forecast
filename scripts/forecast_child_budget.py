@@ -108,6 +108,22 @@ def monthly_budget(N, rates):
     return out
 
 
+def monthly_path(A, gu_of, cols, last):
+    """N(h) = N(0) + (N̂(12) - N(0)) × h/12,  h = 1 ~ 14개월 (2026-11 ~ 2027-12)"""
+    base = A[:, :, last]
+    end = {"trend": forecast(A, gu_of, last), "flat": forecast(A, gu_of, last, age0="flat")}
+    y, m = int(cols[last][:4]), int(cols[last][5:])
+    paths = {"trend": {}, "flat": {}}
+    H = {}
+    for h in range(1, 12 * (TARGET_YEAR + 1 - y) - m + 1):
+        mm = m + h
+        label = f"{y + (mm - 1) // 12}-{(mm - 1) % 12 + 1:02d}"
+        H[label] = h
+        for k in paths:
+            paths[k][label] = np.maximum(base + (end[k] - base) * h / 12, 0)
+    return paths["trend"], paths["flat"], H
+
+
 # ---------------------------------------------------------------- 백테스트
 def backtest(A, cols, units, rates):
     gu_of = units["자치구"].values
@@ -187,25 +203,12 @@ def main():
     summ = summarize_bt(bt)
     q = error_quantiles(bt)
 
-    # 2027-01 ~ 2027-10: 2026년 같은 달에서 12개월 앞 예측. 2027-11, 12는 자료가 없어 2027-10 값을 사용.
+    # 월별 예측 경로: 가장 최근 자료(2026-10)에서 12개월 뒤를 예측하고, 그 사이 달은
+    # 한 달에 1/12씩 옮겨 간다고 보고 직선으로 잇는다 (나이별·동별). 2027-11, 12는 같은 기울기로 연장.
     last = len(cols) - 1
+    F, Fflat, H = monthly_path(A, gu_of, cols, last)
     months = [f"{TARGET_YEAR}-{m:02d}" for m in range(1, 13)]
-    F = {}
-    for m in months:
-        src = f"{TARGET_YEAR - 1}-{m[5:]}"
-        F[m] = forecast(A, gu_of, cols.index(src)) if src in cols else None
-    for m in months:
-        if F[m] is None:
-            F[m] = F[f"{TARGET_YEAR}-10"]
     oct27 = F[f"{TARGET_YEAR}-10"]
-    # 출생 정체 시나리오: 0세가 지금 수준에 머문다고 가정 (나머지 나이는 같음)
-    Fflat = {}
-    for m in months:
-        src = f"{TARGET_YEAR - 1}-{m[5:]}"
-        Fflat[m] = forecast(A, gu_of, cols.index(src), age0="flat") if src in cols else None
-    for m in months:
-        if Fflat[m] is None:
-            Fflat[m] = Fflat[f"{TARGET_YEAR}-10"]
 
     # 동별 예측표
     base7 = A[:, :8, last].sum(1)
@@ -253,7 +256,7 @@ def main():
     budget = pd.DataFrame(rows).sort_values("합계_억원", ascending=False)
     budget.to_csv(OUT / f"서울구별_{TARGET_YEAR}_아동지원예산_추정.csv", index=False, encoding=ENC)
 
-    flourish(A, cols, units, F, Fflat, oct27, dong, budget, q, last)
+    flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last)
 
     with pd.option_context("display.width", 250):
         print(summ.to_string(index=False))
@@ -265,7 +268,7 @@ def main():
 
 
 # ---------------------------------------------------------------- Flourish용 표
-def flourish(A, cols, units, F, Fflat, oct27, dong, budget, q, last):
+def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
     FLO.mkdir(parents=True, exist_ok=True)
     enc = "utf-8"   # Flourish 업로드용: BOM 없는 UTF-8
 
@@ -276,11 +279,10 @@ def flourish(A, cols, units, F, Fflat, oct27, dong, budget, q, last):
     rows = [{"날짜": f"{c}-01", "실제": int(v), **{k: "" for k in keys}} for c, v in zip(cols, s7)]
     rows[-1].update({k: int(s7[-1]) for k in keys})
     for m, f in F.items():
-        if m > f"{TARGET_YEAR}-10":
-            continue
         v = f[:, :8].sum()
+        w = qs * H[m] / 12        # 오차 범위는 예측 기간에 비례해 넓어진다 (12개월 뒤 = 백테스트 95%)
         rows.append({"날짜": f"{m}-01", "실제": "", "예측": int(round(v)),
-                     "예측_95%하한": int(round(v * (1 - qs))), "예측_95%상한": int(round(v * (1 + qs))),
+                     "예측_95%하한": int(round(v * (1 - w))), "예측_95%상한": int(round(v * (1 + w))),
                      "예측_출생정체": int(round(Fflat[m][:, :8].sum()))})
     pd.DataFrame(rows).to_csv(FLO / "1_서울_0-7세_월별추이와_2027예측_라인차트.csv", index=False, encoding=enc)
 
