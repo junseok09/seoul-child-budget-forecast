@@ -27,6 +27,7 @@ matplotlib.use("Agg")
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "가공데이터_출처_행정안전부_주민등록인구통계"
 FIG = ROOT / "docs" / "figures"
+FLO = ROOT / "data" / "차트용_Flourish_출처_행정안전부_주민등록인구통계"
 SEED = 20261116
 P_REF = 20000          # 규모 법칙 기준 인구
 TRAIN_END = "2022-12"  # 통합 모형 학습 마지막 달
@@ -377,6 +378,61 @@ def figure(agg, r3, tails):
     plt.close(fig)
 
 
+def flourish_tables(agg, r3, tails):
+    """그림 3을 Flourish로 다시 그리기 위한 표 (BOM 없는 UTF-8)"""
+    FLO.mkdir(parents=True, exist_ok=True)
+    # 왼쪽: 인구 규모 10분위 구간별 월간 변동 크기 + 규모 법칙 적합선
+    pop = np.exp(agg["s"].values)
+    left = pd.DataFrame({
+        "규모구간": [f"{i + 1}분위" for i in range(len(pop))],
+        "평균인구_명": pop.round().astype(int),
+        "월간변동크기_실제(%)": (agg["mad"].values * 100).round(4),
+        "규모법칙_적합선(%)": (np.exp(r3.intercept + r3.slope * np.log(pop)) * 100).round(4),
+    })
+    left.to_csv(FLO / "10_그림3왼쪽_변동크기_규모법칙.csv", index=False, encoding="utf-8")
+    # 산점도 템플릿용 긴 형식: Y 열 하나 + 계열 열. 적합선은 작은 점 80개를 촘촘히 찍어 선처럼 보이게 한다.
+    xs = np.logspace(np.log10(5000), np.log10(50000), 80)
+    long = pd.concat([
+        pd.DataFrame({"계열": "실제 (인구 규모 10분위 구간)", "이름": left["규모구간"],
+                      "평균인구_명": left["평균인구_명"], "월간변동크기(%)": left["월간변동크기_실제(%)"],
+                      "점크기": 10}),
+        pd.DataFrame({"계열": "규모 법칙 σ ∝ P^-0.38", "이름": "적합선",
+                      "평균인구_명": xs.round().astype(int),
+                      "월간변동크기(%)": (np.exp(r3.intercept + r3.slope * np.log(xs)) * 100).round(4),
+                      "점크기": 1}),
+    ])
+    long.to_csv(FLO / "10b_그림3왼쪽_변동크기_규모법칙_산점도용.csv", index=False, encoding="utf-8")
+    # 오른쪽: 한 달 증감 크기 x 이상일 확률 (로그 간격 80개 점으로 줄임) + 멱법칙 적합선
+    xmax = max(x.max() for x, _ in tails.values())
+    grid = np.unique(np.round(np.logspace(0, np.log10(xmax), 80)))
+    right = pd.DataFrame({"증감크기_명": grid.astype(int)})
+    for name, (x, f) in tails.items():
+        xs = np.sort(x)
+        ccdf = 1 - np.searchsorted(xs, grid, side="left") / len(xs)
+        right[f"{name}_실제(%)"] = np.where(grid <= xs.max(), (ccdf * 100).round(5), np.nan)
+        share = np.mean(x >= f["xmin"])
+        fit = share * (grid / f["xmin"]) ** (1 - f["alpha"]) * 100
+        right[f"{name}_멱법칙적합(%)"] = np.where((grid >= f["xmin"]) & (grid <= xs.max()), fit.round(5), np.nan)
+    right.to_csv(FLO / "11_그림3오른쪽_한달인구증감크기_분포.csv", index=False, encoding="utf-8")
+    # 산점도 템플릿용 긴 형식 (보고서 그림 4): 실제 분포는 촘촘한 점 200개(실선처럼), 적합선은 점 40개(점선처럼)
+    parts = []
+    for name, (x, f) in tails.items():
+        xs = np.sort(x)
+        g = np.unique(np.round(np.logspace(0, np.log10(xs.max()), 200)))
+        ccdf = 1 - np.searchsorted(xs, g, side="left") / len(xs)
+        parts.append(pd.DataFrame({"계열": f"월간 {name} (실제)", "증감크기_명": g.astype(int),
+                                   "확률(%)": (ccdf * 100).round(5), "점크기": 2}))
+        share = np.mean(x >= f["xmin"])
+        gf = np.logspace(np.log10(f["xmin"]), np.log10(xs.max()), 40)
+        parts.append(pd.DataFrame({"계열": f"월간 {name} 멱법칙 적합 (α = {f['alpha']:.2f})",
+                                   "증감크기_명": gf.round().astype(int),
+                                   "확률(%)": (share * (gf / f["xmin"]) ** (1 - f["alpha"]) * 100).round(5),
+                                   "점크기": 1}))
+    long = pd.concat(parts)
+    long = long[long["확률(%)"] > 0]
+    long.to_csv(FLO / "11b_그림4_한달인구증감크기_분포_산점도용.csv", index=False, encoding="utf-8")
+
+
 def main():
     rule1()
     rule2()
@@ -392,6 +448,7 @@ def main():
     out.to_csv(DATA / "서울행정동_인구변화규칙_검정결과.csv", index=False, encoding="utf-8-sig")
     FIG.mkdir(parents=True, exist_ok=True)
     figure(agg, r3, tails)
+    flourish_tables(agg, r3, tails)
     with pd.option_context("display.width", 250, "display.max_colwidth", 90):
         print(out.to_string(index=False))
 
