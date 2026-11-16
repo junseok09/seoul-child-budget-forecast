@@ -286,6 +286,22 @@ def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
                      "예측_출생정체": int(round(Fflat[m][:, :8].sum()))})
     pd.DataFrame(rows).to_csv(FLO / "1_서울_0-7세_월별추이와_2027예측_라인차트.csv", index=False, encoding=enc)
 
+    # 6 보고서 1장: 서울 0세·0~7세 월별 추이 2015-01 ~ 최신 (라인 차트)
+    s0 = A[:, 0, :].sum(0)
+    lo = int(np.argmin(s0))
+    t = pd.DataFrame({
+        "날짜": [f"{c}-01" for c in cols],
+        "0세_명": s0.astype(int),
+        "0-7세_명": s7.astype(int),
+        "0세_지수(2015-01=100)": (s0 / s0[0] * 100).round(1),
+        "0-7세_지수(2015-01=100)": (s7 / s7[0] * 100).round(1),
+        "표시": ["" for _ in cols],
+    })
+    t.loc[0, "표시"] = f"2015년 1월 0세 {int(s0[0]):,}명"
+    t.loc[lo, "표시"] = f"최저 {cols[lo][:4]}년 {int(cols[lo][5:])}월 {int(s0[lo]):,}명"
+    t.loc[len(cols) - 1, "표시"] = f"{cols[-1][:4]}년 {int(cols[-1][5:])}월 {int(s0[-1]):,}명"
+    t.to_csv(FLO / "6_서울_0세_0-7세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
+
     # 2 구별 2027 예산 (누적 가로 막대)
     b = budget[["자치구", "부모급여_억원", "아동수당_억원", "합계_억원",
                 "합계_95%하한_억원", "합계_95%상한_억원", "합계_출생정체시나리오_억원"]]
