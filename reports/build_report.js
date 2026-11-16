@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType,
-  AlignmentType, HeadingLevel, BorderStyle, ShadingType, LevelFormat,
+  AlignmentType, HeadingLevel, BorderStyle, ShadingType, LevelFormat, ImageRun,
 } = require("docx");
 
 const FONT = "Malgun Gothic";
@@ -81,6 +81,22 @@ const questionBox = new Table({
   })] })],
 });
 
+// 그림 (Flourish로 그린 차트 이미지)
+function figure(file, widthPx, caption, source) {
+  const buf = fs.readFileSync(path.join(__dirname, "figures", file));
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);      // PNG 크기
+  return [
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 80 }, keepNext: true,
+      children: [new ImageRun({ type: "png", data: buf,
+        transformation: { width: widthPx, height: Math.round(widthPx * h / w) },
+        altText: { title: caption, description: caption, name: file } })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, keepNext: true,
+      children: [new TextRun({ text: caption, bold: true, size: 19 })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 },
+      children: [new TextRun({ text: source, size: 17, color: MUTED })] }),
+  ];
+}
+
 const R = AlignmentType.RIGHT;
 const children = [
   // 표지 부분
@@ -121,6 +137,14 @@ const children = [
       ["서울 0~8세 아동", "718,712명", "–", "393,921명 (−45%)"],
     ], [AlignmentType.LEFT, R, R, R]),
   note("자료: 행정안전부 주민등록 인구통계, 서울 행정동 1세 단위 연령별 인구를 합산"),
+  ...figure("그림1_구별_0세_월별추이_2015-2026.png", 480,
+    "그림 1. 서울 자치구별 0세 아동 수 월별 추이 (2015년 1월 ~ 2026년 10월, 단위: 명)",
+    "자료: 행정안전부 주민등록 인구통계. Flourish로 작성"),
+  p("그림 1을 보면 25개 자치구가 모두 ‘줄다가 다시 느는’ 같은 모양을 보인다. " +
+    "2015년 1월부터 가장 낮았던 달까지 0세 아동은 구마다 39~70% 줄었고(강북구 −70%로 가장 큼), " +
+    "가장 낮았던 달은 25개 구 가운데 22개 구가 2024년이었다. 그 뒤로는 모든 구에서 20% 넘게 다시 늘었지만, " +
+    "늘어난 폭은 양천구 21%부터 동대문구 78%까지 크게 다르다. " +
+    "즉 출생 반등은 서울 전체의 흐름이지만 그 크기는 지역마다 달라서, 구·동 단위로 따로 예측해야 한다."),
 
   p([b("③ 같은 서울 안에서도 동마다 전혀 다르게 움직인다.  "),
     "2026년 10월 기준 행정동별 0~8세 아동은 중구 명동 46명부터 강동구 상일동·강일동 6,569명까지 차이가 크다(중앙값 769명). " +
