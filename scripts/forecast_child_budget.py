@@ -282,6 +282,44 @@ def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
                      "예측_출생정체": int(round(Fflat[m].sum()))})
     pd.DataFrame(rows).to_csv(FLO / "1_서울_0-8세_월별추이와_2027예측_라인차트.csv", index=False, encoding=enc)
 
+    # 14 보고서 그림 5: 자치구별 0~8세 월별 실제 + 2027 예측 (구별 작은 그래프, 긴 형식)
+    gu_all = units["자치구"].values
+    qg = q[("구", "0-8세")][1]
+    start = cols.index("2020-01")
+    rows14 = []
+    for g in sorted(set(gu_all)):
+        m = gu_all == g
+        act = A[m].sum((0, 1))
+        for k in range(start, len(cols)):
+            r = {"날짜": f"{cols[k]}-01", "자치구": g, "실제": int(act[k]),
+                 "예측": "", "예측_95%하한": "", "예측_95%상한": "", "예측_출생정체": ""}
+            if k == len(cols) - 1:           # 실제와 예측을 잇는 연결점
+                r.update({"예측": int(act[k]), "예측_95%하한": int(act[k]),
+                          "예측_95%상한": int(act[k]), "예측_출생정체": int(act[k])})
+            rows14.append(r)
+        for mo, f in F.items():
+            v = f[m].sum()
+            wdt = qg * H[mo] / 12
+            rows14.append({"날짜": f"{mo}-01", "자치구": g, "실제": "", "예측": int(round(v)),
+                           "예측_95%하한": int(round(v * (1 - wdt))), "예측_95%상한": int(round(v * (1 + wdt))),
+                           "예측_출생정체": int(round(Fflat[mo][m].sum()))})
+    pd.DataFrame(rows14).to_csv(FLO / "14_구별_0-8세_월별추이와_2027예측_긴형식.csv", index=False, encoding=enc)
+    # 14b 산점도(Grid scatter) 템플릿용: 계열 열 하나로 실제/예측/범위/시나리오 구분
+    t14 = pd.DataFrame(rows14).melt(id_vars=["날짜", "자치구"], var_name="계열", value_name="아동수_명")
+    t14 = t14[t14["아동수_명"] != ""].copy()
+    t14["계열"] = t14["계열"].replace({"예측_95%하한": "95% 범위 하한", "예측_95%상한": "95% 범위 상한",
+                                     "예측_출생정체": "출생 정체 시나리오"})
+    t14["점크기"] = t14["계열"].map({"실제": 3, "예측": 3}).fillna(1).astype(int)
+    order = {"실제": 0, "예측": 1, "95% 범위 하한": 2, "95% 범위 상한": 3, "출생 정체 시나리오": 4}
+    t14 = t14.sort_values(["자치구", "계열", "날짜"], key=lambda c: c.map(order) if c.name == "계열" else c)
+    t14.to_csv(FLO / "14b_구별_0-8세_월별추이와_2027예측_산점도용.csv", index=False, encoding=enc)
+    # 14c 같은 표를 구마다 2026-10 = 100인 지수로 (모든 구를 같은 y축에서 비교)
+    base = t14[(t14["계열"] == "실제") & (t14["날짜"] == f"{cols[-1]}-01")].set_index("자치구")["아동수_명"]
+    t14c = t14.copy()
+    t14c["지수(2026년10월=100)"] = (t14c["아동수_명"].astype(float) / t14c["자치구"].map(base) * 100).round(2)
+    t14c = t14c[["날짜", "자치구", "계열", "지수(2026년10월=100)", "아동수_명", "점크기"]]
+    t14c.to_csv(FLO / "14c_구별_0-8세_월별추이와_2027예측_지수_산점도용.csv", index=False, encoding=enc)
+
     # 6 보고서 1장: 서울 0세·0~8세 월별 추이 2015-01 ~ 최신 (라인 차트)
     s0 = A[:, 0, :].sum(0)
     lo = int(np.argmin(s0))
