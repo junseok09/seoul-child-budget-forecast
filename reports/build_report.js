@@ -104,6 +104,9 @@ const eq = (...parts) => new Paragraph({
     subScript: k === "sub", size: 22, font: "Cambria Math" })),
 });
 const h3 = t => new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun(t)] });
+// 참고문헌 항목: 둘째 줄부터 들여쓰기
+const ref = t => new Paragraph({ spacing: { after: 100, line: 320 }, indent: { left: 560, hanging: 560 },
+  children: [new TextRun({ text: t, size: 20 })] });
 
 // 아직 그리지 않은 그림 자리 (점선 상자 + 캡션)
 function figureSlot(caption, howto) {
@@ -416,8 +419,7 @@ const children = [
        "1", "2.3 예산 계산 (표 5)"],
     ]),
   note("표 7. 보고서 분석에 쓴 자료 (전국·읍면동 자료도 탐색 단계에서 내려받았지만 보고서 분석에는 쓰지 않았다)"),
-  p("내려받은 원본은 손대지 않고 그대로 보관하고(원본 데이터 폴더), 정리·계산한 결과는 따로 저장했다(가공 데이터 폴더). " +
-    "같은 조회 조건으로 사이트에서 다시 내려받으면 누구나 같은 원본을 얻을 수 있다."),
+  p("원본은 손대지 않고 그대로 보관하고, 정리·계산한 결과는 따로 저장했다. 같은 조회 조건으로 다시 내려받으면 누구나 같은 원본을 얻을 수 있다."),
 
   h2("4.2 자료 처리 과정"),
   num("proc", [b("내려받기: "), "자치구를 하나씩 고르고 ‘현재화면’ 범위로 CSV를 받았다. 이 방식은 기간 제한이 없어 2015~2026년을 자치구당 한 번에 받을 수 있다."]),
@@ -456,11 +458,34 @@ const children = [
       ["reports", "이 보고서와 그림"],
     ]),
   note("표 9. 저장소 폴더 구성"),
-  p("같은 결과를 다시 계산하는 순서는 다음과 같다. 난수 시드를 고정해 두어서 다시 실행해도 같은 숫자가 나온다."),
+  p("다시 계산하는 순서는 다음과 같다(난수 시드를 고정해 두어 같은 숫자가 나온다)."),
   num("run", ["필요한 패키지 설치: pip install -r requirements.txt"]),
   num("run", ["예측·예산·차트용 표 만들기: scripts 폴더에서 python3 forecast_child_budget.py"]),
   num("run", ["2.1절 규칙 검정: scripts 폴더에서 python3 model_child_rules.py"]),
-  num("run", ["단가가 바뀌면 data/정책입력값/아동지원_월단가표_2026.csv만 고치고 2번을 다시 실행한다. 새 달 자료가 나오면 원본 폴더에 내려받아 같은 순서로 실행한다."]),
+  num("run", ["단가가 바뀌면 단가표만 고치고 2번을, 새 달 자료가 나오면 원본 폴더에 받아 2~3번을 다시 실행한다."]),
+
+  // 5장
+  new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true,
+    children: [new TextRun("5. 참고문헌")] }),
+  h3("자료"),
+  ref("행정안전부. (2026). 주민등록 인구통계: 연령별 인구현황 [데이터 세트]. https://jumin.mois.go.kr/ageStatMonth.do (2026년 11월 12일, 16일 내려받음)"),
+  ref("위키독스. (2026). 2026년 부모급여 신청 방법과 지급액, 아동수당 차이 총정리. https://wikidocs.net/blog/@openwiki/20856/ (부모급여 단가)"),
+  ref("베이비뉴스. (2026). 아동수당 2026년 확대 관련 기사. https://www.ibabynews.com/contents/child-allowance-2026-expansion (아동수당 대상과 단가, 기사 제목은 원문 확인 필요)"),
+  h3("방법 (논문)"),
+  ref("Hamilton, C. H., & Perry, J. (1962). A short method for projecting population by age from one decennial census to another. Social Forces, 41(2), 163–170."),
+  ref("Swanson, D. A., Schlottmann, A., & Schmidt, B. (2010). Forecasting the population of census tracts by age and sex: An example of the Hamilton–Perry method in action. Population Research and Policy Review, 29(1), 47–63."),
+  ref("Taylor, L. R. (1961). Aggregation, variance and the mean. Nature, 189, 732–735."),
+  ref("Clauset, A., Shalizi, C. R., & Newman, M. E. J. (2009). Power-law distributions in empirical data. SIAM Review, 51(4), 661–703."),
+  ref("Vuong, Q. H. (1989). Likelihood ratio tests for model selection and non-nested hypotheses. Econometrica, 57(2), 307–333."),
+  ref("Sugihara, G., & May, R. M. (1990). Nonlinear forecasting as a way of distinguishing chaos from measurement error in time series. Nature, 344, 734–741."),
+  ref("Sugihara, G. (1994). Nonlinear forecasting for the classification of natural time series. Philosophical Transactions of the Royal Society of London A, 348, 477–495."),
+  h3("소프트웨어와 도구"),
+  ref("Harris, C. R., et al. (2020). Array programming with NumPy. Nature, 585, 357–362."),
+  ref("McKinney, W. (2010). Data structures for statistical computing in Python. Proceedings of the 9th Python in Science Conference, 56–61. (pandas)"),
+  ref("Virtanen, P., et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. Nature Methods, 17, 261–272."),
+  ref("Flourish. (2026). Flourish 데이터 시각화 도구. https://flourish.studio (그림 1~6 작성)"),
+  ref("Anthropic. (2026). Claude Code. https://claude.ai/code (코드 작성·분석·문장 초안 보조)"),
+  ref("junseok09. (2026). 서울 행정동별 아동 수 예측과 2027년 아동지원 예산 추정: 자료와 코드 [GitHub 저장소]. https://github.com/junseok09/hi"),
 
 ];
 
