@@ -5,21 +5,64 @@
 
 입력: data/가공데이터_.../서울행정동_월별_1세단위_0-8세인구_경계보정_2015-01_2026-10.csv
 출력: data/가공데이터_.../서울행정동_0-8세_변화규칙_검정결과.csv
-      data/차트용_Flourish_.../12_그림3_0-8세_변동크기_규모법칙_산점도용.csv
-      data/차트용_Flourish_.../13_그림4_0-8세_한달아동증감크기_분포_산점도용.csv
+      data/차트용_Flourish_.../그림3_0-8세_변동크기_규모법칙.csv
+      data/차트용_Flourish_.../그림4_0-8세_한달아동증감크기_분포.csv
 """
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy import stats
-
-from model_population_rules import powerlaw_fit
+from scipy import optimize, stats
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "가공데이터_출처_행정안전부_주민등록인구통계"
 FLO = ROOT / "data" / "차트용_Flourish_출처_행정안전부_주민등록인구통계"
 N_REF = 1000          # 규모 법칙 기준 아동 수
+SEED = 20261116       # 부트스트랩 난수 시드 (같은 결과가 나오게 고정)
+
+
+# 95% 구간: 자료를 다시 뽑아 계산을 1,000번 반복 (부트스트랩)
+def boot_ci(x, f, n=1000, rng=None):
+    rng = rng or np.random.default_rng(SEED)
+    v = [f(x[rng.integers(0, len(x), len(x))]) for _ in range(n)]
+    return np.percentile(v, [2.5, 97.5])
+
+
+# 멱법칙 적합 (Clauset 외, 2009)과 로그정규·지수분포와의 비교 (Vuong, 1989)
+def powerlaw_fit(x):
+    x = np.sort(x.astype(float))
+    best = None
+    for xm in np.unique(np.quantile(x, np.linspace(0.5, 0.995, 80))):
+        tail = x[x >= xm]
+        n = len(tail)
+        if n < 50:
+            continue
+        a = 1 + n / np.sum(np.log(tail / xm))
+        ks = np.max(np.abs(np.arange(1, n + 1) / n - (1 - (tail / xm) ** (1 - a))))
+        if best is None or ks < best[0]:
+            best = (ks, xm, a)
+    ks, xm, a = best
+    tail = x[x >= xm]
+    n = len(tail)
+    lo, hi = boot_ci(tail, lambda s: 1 + len(s) / np.sum(np.log(s / xm)))
+    pl = np.log(a - 1) - np.log(xm) - a * np.log(tail / xm)
+    lt = np.log(tail)
+
+    def nll(p):
+        m, s = p[0], abs(p[1]) + 1e-9
+        return -(stats.norm.logpdf(lt, m, s) - lt - stats.norm.logsf(np.log(xm), m, s)).sum()
+
+    m, s = optimize.minimize(nll, [lt.mean(), lt.std()], method="Nelder-Mead").x
+    ln = stats.norm.logpdf(lt, m, abs(s)) - lt - stats.norm.logsf(np.log(xm), m, abs(s))
+    lam = 1 / np.mean(tail - xm)
+    ex = np.log(lam) - lam * (tail - xm)
+
+    def vuong(d):
+        z = d.sum() / (np.sqrt(n) * d.std())
+        return z, 2 * stats.norm.sf(abs(z))
+
+    return dict(xmin=xm, alpha=a, lo=lo, hi=hi, ks=ks, n=n,
+                vs_ln=vuong(pl - ln), vs_exp=vuong(pl - ex))
 
 
 def load():
@@ -69,7 +112,7 @@ def main():
         out[c] = out[c].astype(float).round(4)
     out.to_csv(DATA / "서울행정동_0-8세_변화규칙_검정결과.csv", index=False, encoding="utf-8-sig")
 
-    # Flourish 그림 3 (산점도용 긴 형식): 실제 10개 구간 + 적합선 작은 점 80개
+    # Flourish 그림 3 (Scatter용 긴 형식): 실제 10개 구간 + 적합선 작은 점 80개
     pop = np.exp(agg["s"].values)
     xs = np.logspace(np.log10(150), np.log10(4000), 80)
     fig3 = pd.concat([
@@ -82,7 +125,7 @@ def main():
                       "월간변동크기(%)": (np.exp(r.intercept + r.slope * np.log(xs)) * 100).round(4),
                       "점크기": 1}),
     ])
-    fig3.to_csv(FLO / "12_그림3_0-8세_변동크기_규모법칙_산점도용.csv", index=False, encoding="utf-8")
+    fig3.to_csv(FLO / "그림3_0-8세_변동크기_규모법칙.csv", index=False, encoding="utf-8")
 
     # Flourish 그림 4 (산점도용 긴 형식): 실제 분포는 촘촘한 점, 멱법칙 적합은 점 40개
     parts = []
@@ -100,7 +143,7 @@ def main():
                                    "점크기": 1}))
     fig4 = pd.concat(parts)
     fig4 = fig4[fig4["확률(%)"] > 0]
-    fig4.to_csv(FLO / "13_그림4_0-8세_한달아동증감크기_분포_산점도용.csv", index=False, encoding="utf-8")
+    fig4.to_csv(FLO / "그림4_0-8세_한달아동증감크기_분포.csv", index=False, encoding="utf-8")
 
     with pd.option_context("display.width", 250, "display.max_colwidth", 120):
         print(out.to_string(index=False))

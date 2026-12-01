@@ -16,7 +16,7 @@
   서울행정동_0-8세_2027년10월_예측.csv
   서울구별_2027_아동지원예산_추정.csv
   서울_아동수예측모형_백테스트오차.csv
-출력 (Flourish 차트용 폴더) 1_~5_*.csv
+출력 (Flourish 차트용 폴더) 그림1, 그림2, 그림5, 그림6 CSV
 """
 from pathlib import Path
 
@@ -263,121 +263,50 @@ def main():
     summ.to_csv(OUT / "서울_아동수예측모형_백테스트요약.csv", index=False, encoding=ENC)
 
 
-# ---------------------------------------------------------------- Flourish용 표
+# ---------------------------------------------------------------- Flourish용 표 (보고서 그림 1, 2, 5, 6)
 def flourish(A, cols, units, F, Fflat, H, oct27, dong, budget, q, last):
     FLO.mkdir(parents=True, exist_ok=True)
     enc = "utf-8"   # Flourish 업로드용: BOM 없는 UTF-8
-
-    # 1 서울 0~8세 월별 추이 + 2027 예측 (라인 차트)
-    s8 = A.sum((0, 1))
-    qs = q[("구", "0-8세")][1]   # 서울 백테스트는 34건뿐이라 더 넓은 구 단위 오차폭을 보수적으로 사용
-    keys = ["예측", "예측_95%하한", "예측_95%상한", "예측_출생정체"]
-    rows = [{"날짜": f"{c}-01", "실제": int(v), **{k: "" for k in keys}} for c, v in zip(cols, s8)]
-    rows[-1].update({k: int(s8[-1]) for k in keys})
-    for m, f in F.items():
-        v = f.sum()
-        w = qs * H[m] / 12        # 오차 범위는 예측 기간에 비례해 넓어진다 (12개월 뒤 = 백테스트 95%)
-        rows.append({"날짜": f"{m}-01", "실제": "", "예측": int(round(v)),
-                     "예측_95%하한": int(round(v * (1 - w))), "예측_95%상한": int(round(v * (1 + w))),
-                     "예측_출생정체": int(round(Fflat[m].sum()))})
-    pd.DataFrame(rows).to_csv(FLO / "1_서울_0-8세_월별추이와_2027예측_라인차트.csv", index=False, encoding=enc)
-
-    # 14 보고서 그림 5: 자치구별 0~8세 월별 실제 + 2027 예측 (구별 작은 그래프, 긴 형식)
-    gu_all = units["자치구"].values
-    qg = q[("구", "0-8세")][1]
-    start = cols.index("2020-01")
-    rows14 = []
-    for g in sorted(set(gu_all)):
-        m = gu_all == g
-        act = A[m].sum((0, 1))
-        for k in range(start, len(cols)):
-            r = {"날짜": f"{cols[k]}-01", "자치구": g, "실제": int(act[k]),
-                 "예측": "", "예측_95%하한": "", "예측_95%상한": "", "예측_출생정체": ""}
-            if k == len(cols) - 1:           # 실제와 예측을 잇는 연결점
-                r.update({"예측": int(act[k]), "예측_95%하한": int(act[k]),
-                          "예측_95%상한": int(act[k]), "예측_출생정체": int(act[k])})
-            rows14.append(r)
-        for mo, f in F.items():
-            v = f[m].sum()
-            wdt = qg * H[mo] / 12
-            rows14.append({"날짜": f"{mo}-01", "자치구": g, "실제": "", "예측": int(round(v)),
-                           "예측_95%하한": int(round(v * (1 - wdt))), "예측_95%상한": int(round(v * (1 + wdt))),
-                           "예측_출생정체": int(round(Fflat[mo][m].sum()))})
-    pd.DataFrame(rows14).to_csv(FLO / "14_구별_0-8세_월별추이와_2027예측_긴형식.csv", index=False, encoding=enc)
-    # 14b 산점도(Grid scatter) 템플릿용: 계열 열 하나로 실제/예측/범위/시나리오 구분
-    t14 = pd.DataFrame(rows14).melt(id_vars=["날짜", "자치구"], var_name="계열", value_name="아동수_명")
-    t14 = t14[t14["아동수_명"] != ""].copy()
-    t14["계열"] = t14["계열"].replace({"예측_95%하한": "95% 범위 하한", "예측_95%상한": "95% 범위 상한",
-                                     "예측_출생정체": "출생 정체 시나리오"})
-    t14["점크기"] = t14["계열"].map({"실제": 3, "예측": 3}).fillna(1).astype(int)
-    order = {"실제": 0, "예측": 1, "95% 범위 하한": 2, "95% 범위 상한": 3, "출생 정체 시나리오": 4}
-    t14 = t14.sort_values(["자치구", "계열", "날짜"], key=lambda c: c.map(order) if c.name == "계열" else c)
-    t14.to_csv(FLO / "14b_구별_0-8세_월별추이와_2027예측_산점도용.csv", index=False, encoding=enc)
-    # 14c 같은 표를 구마다 2026-10 = 100인 지수로 (모든 구를 같은 y축에서 비교)
-    base = t14[(t14["계열"] == "실제") & (t14["날짜"] == f"{cols[-1]}-01")].set_index("자치구")["아동수_명"]
-    t14c = t14.copy()
-    t14c["지수(2026년10월=100)"] = (t14c["아동수_명"].astype(float) / t14c["자치구"].map(base) * 100).round(2)
-    t14c = t14c[["날짜", "자치구", "계열", "지수(2026년10월=100)", "아동수_명", "점크기"]]
-    t14c.to_csv(FLO / "14c_구별_0-8세_월별추이와_2027예측_지수_산점도용.csv", index=False, encoding=enc)
-
-    # 6 보고서 1장: 서울 0세·0~8세 월별 추이 2015-01 ~ 최신 (라인 차트)
-    s0 = A[:, 0, :].sum(0)
-    lo = int(np.argmin(s0))
-    t = pd.DataFrame({
-        "날짜": [f"{c}-01" for c in cols],
-        "0세_명": s0.astype(int),
-        "0-8세_명": s8.astype(int),
-        "0세_지수(2015-01=100)": (s0 / s0[0] * 100).round(1),
-        "0-8세_지수(2015-01=100)": (s8 / s8[0] * 100).round(1),
-        "표시": ["" for _ in cols],
-    })
-    t.loc[0, "표시"] = f"2015년 1월 0세 {int(s0[0]):,}명"
-    t.loc[lo, "표시"] = f"최저 {cols[lo][:4]}년 {int(cols[lo][5:])}월 {int(s0[lo]):,}명"
-    t.loc[len(cols) - 1, "표시"] = f"{cols[-1][:4]}년 {int(cols[-1][5:])}월 {int(s0[-1]):,}명"
-    t.to_csv(FLO / "6_서울_0세_0-8세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
-
-    # 7~9 같은 추이를 자치구별로 (구 개수만큼 작은 그래프: small multiples)
     gu_of = units["자치구"].values
     gus = sorted(set(gu_of))                        # 가나다순 = 그래프 배치 순서
     dates = [f"{c}-01" for c in cols]
+
+    # 그림 1, 2: 자치구별 0세·0~8세 월별 추이 (구별 작은 그래프 25개)
     g0 = {g: A[gu_of == g, 0, :].sum(0) for g in gus}
     g8 = {g: A[gu_of == g].sum((0, 1)) for g in gus}
     pd.DataFrame({"날짜": dates, **{g: g0[g].astype(int) for g in gus}}).to_csv(
-        FLO / "7_구별_0세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
+        FLO / "그림1_구별_0세_월별추이_2015-2026.csv", index=False, encoding=enc)
     pd.DataFrame({"날짜": dates, **{g: g8[g].astype(int) for g in gus}}).to_csv(
-        FLO / "8_구별_0-8세_월별추이_2015-2026_라인차트.csv", index=False, encoding=enc)
-    pd.concat([pd.DataFrame({
-        "날짜": dates, "자치구": g,
-        "0세_명": g0[g].astype(int), "0-8세_명": g8[g].astype(int),
-        "0세_지수(2015-01=100)": (g0[g] / g0[g][0] * 100).round(1),
-        "0-8세_지수(2015-01=100)": (g8[g] / g8[g][0] * 100).round(1),
-    }) for g in gus]).to_csv(FLO / "9_구별_0세_0-8세_월별추이_2015-2026_긴형식.csv", index=False, encoding=enc)
+        FLO / "그림2_구별_0-8세_월별추이_2015-2026.csv", index=False, encoding=enc)
 
-    # 2 구별 2027 예산 (누적 가로 막대)
+    # 그림 5: 자치구별 0~8세 월별 실제 + 2027 예측 (Grid scatter용 긴 형식, 계열 열로 구분)
+    qg = q[("구", "0-8세")][1]
+    start = cols.index("2020-01")
+    rows = []
+    for g in gus:
+        m = gu_of == g
+        act = A[m].sum((0, 1))
+        for k in range(start, len(cols)):
+            rows.append({"날짜": dates[k], "자치구": g, "계열": "실제", "아동수_명": int(act[k])})
+        # 2026-10 실제 값을 예측 계열의 시작점으로 넣어 선이 이어지게 한다
+        for name in ["예측", "95% 범위 하한", "95% 범위 상한", "출생 정체 시나리오"]:
+            rows.append({"날짜": dates[-1], "자치구": g, "계열": name, "아동수_명": int(act[-1])})
+        for mo, f in F.items():
+            v = f[m].sum()
+            wdt = qg * H[mo] / 12        # 오차 범위는 예측 기간에 비례해 넓어진다 (12개월 뒤 = 백테스트 95%)
+            for name, val in [("예측", v), ("95% 범위 하한", v * (1 - wdt)), ("95% 범위 상한", v * (1 + wdt)),
+                              ("출생 정체 시나리오", Fflat[mo][m].sum())]:
+                rows.append({"날짜": f"{mo}-01", "자치구": g, "계열": name, "아동수_명": int(round(val))})
+    t = pd.DataFrame(rows)
+    t["점크기"] = t["계열"].map({"실제": 3, "예측": 3}).fillna(1).astype(int)
+    order = {"실제": 0, "예측": 1, "95% 범위 하한": 2, "95% 범위 상한": 3, "출생 정체 시나리오": 4}
+    t = t.sort_values(["자치구", "계열", "날짜"], key=lambda c: c.map(order) if c.name == "계열" else c)
+    t.to_csv(FLO / "그림5_구별_0-8세_월별추이와_2027예측.csv", index=False, encoding=enc)
+
+    # 그림 6: 구별 2027 아동지원 예산 (누적 가로 막대)
     b = budget[["자치구", "부모급여_억원", "아동수당_억원", "합계_억원",
                 "합계_95%하한_억원", "합계_95%상한_억원", "합계_출생정체시나리오_억원"]]
-    b.to_csv(FLO / "2_구별_2027_아동지원예산_막대차트.csv", index=False, encoding=enc)
-
-    # 3 구별 0~8세 2026 -> 2027 변화 (화살표/덤벨 또는 막대)
-    c = budget[["자치구", f"0-8세_{cols[last]}_실제", f"0-8세_{TARGET_YEAR}-10_예측"]].copy()
-    c.columns = ["자치구", "2026년10월_실제", "2027년10월_예측"]
-    c["증감"] = c["2027년10월_예측"] - c["2026년10월_실제"]
-    c["증감률(%)"] = (c["증감"] / c["2026년10월_실제"] * 100).round(1)
-    c.sort_values("증감률(%)").to_csv(FLO / "3_구별_0-8세_2026대비2027_변화.csv", index=False, encoding=enc)
-
-    # 4 서울 나이별 2026 vs 2027 (묶은 세로 막대)
-    pd.DataFrame({
-        "나이": [f"{a}세" for a in range(AGES)],
-        "2026년10월_실제": A[:, :, last].sum(0).astype(int),
-        "2027년10월_예측": oct27.sum(0).round().astype(int),
-    }).to_csv(FLO / "4_서울_나이별_아동수_2026_2027_막대차트.csv", index=False, encoding=enc)
-
-    # 5 동별 예측표 (표 차트)
-    d = dong[["자치구", "보정단위", f"0-8세_{cols[last]}_실제", f"0-8세_{TARGET_YEAR}-10_예측",
-              "95%하한", "95%상한", "증감률(%)", "비고"]].copy()
-    d.columns = ["자치구", "행정동", "2026년10월_실제", "2027년10월_예측", "95%하한", "95%상한",
-                 "증감률(%)", "비고"]
-    d.to_csv(FLO / "5_동별_0-8세_2027예측_표.csv", index=False, encoding=enc)
+    b.to_csv(FLO / "그림6_구별_2027_아동지원예산.csv", index=False, encoding=enc)
 
 
 if __name__ == "__main__":
